@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?><database>
+    <element audit="true" db_object_id="d8dd144683b03210f75956d6feaad381" label="Security Executive" max_length="40" name="x_1330351_security_executive" type="collection">
+        <element attributes="edge_encryption_enabled=true" default="America/New_York" label="Time Zone" max_length="50" name="time_zone" type="string"/>
+        <element attributes="encode_utf8=false" label="ServiceNow User" max_length="32" name="user_ref" reference="sys_user" type="reference"/>
+        <element attributes="edge_encryption_enabled=true" choice="1" default="email_only" label="Notification Preference" max_length="20" name="notification_preference" type="string">
+            <choice>
+                <element inactive_on_update="false" label="No Notifications" sequence="3" value="none"/>
+                <element inactive_on_update="false" label="Email Only" sequence="0" value="email_only"/>
+                <element inactive_on_update="false" label="SMS Only" sequence="1" value="sms_only"/>
+                <element inactive_on_update="false" label="Email and SMS" sequence="2" value="both"/>
+            </choice>
+        </element>
+        <element attributes="edge_encryption_enabled=true" label="Phone Number" max_length="50" name="phone" type="string"/>
+        <element attributes="edge_encryption_enabled=true" label="Title" mandatory="true" max_length="100" name="title" type="string"/>
+        <element default="true" label="Active" max_length="40" name="active" type="boolean"/>
+        <element label="Business Hours Only" max_length="40" name="business_hours_only" type="boolean"/>
+        <element attributes="edge_encryption_enabled=true" choice="1" default="primary" label="Escalation Level" max_length="20" name="escalation_level" type="string">
+            <choice>
+                <element inactive_on_update="false" label="Primary Contact" sequence="0" value="primary"/>
+                <element inactive_on_update="false" label="Secondary Contact" sequence="1" value="secondary"/>
+                <element inactive_on_update="false" label="Escalation Contact" sequence="2" value="escalation"/>
+            </choice>
+        </element>
+        <element attributes="edge_encryption_enabled=true" display="true" label="Executive Name" mandatory="true" max_length="255" name="executive_name" type="string"/>
+        <element attributes="edge_encryption_enabled=true" choice="1" default="high" label="Severity Threshold" mandatory="true" max_length="20" name="severity_threshold" type="string">
+            <choice>
+                <element inactive_on_update="false" label="Low and Above" sequence="3" value="low"/>
+                <element inactive_on_update="false" label="Critical Only" sequence="0" value="critical"/>
+                <element inactive_on_update="false" label="High and Above" sequence="1" value="high"/>
+                <element inactive_on_update="false" label="Medium and Above" sequence="2" value="medium"/>
+            </choice>
+        </element>
+        <element attributes="edge_encryption_enabled=true" choice="1" label="Department" max_length="100" name="department" type="string">
+            <choice>
+                <element inactive_on_update="false" label="Compliance" sequence="3" value="compliance"/>
+                <element inactive_on_update="false" label="Security" sequence="0" value="security"/>
+                <element inactive_on_update="false" label="Executive Leadership" sequence="4" value="executive"/>
+                <element inactive_on_update="false" label="IT" sequence="1" value="it"/>
+                <element inactive_on_update="false" label="Legal" sequence="5" value="legal"/>
+                <element inactive_on_update="false" label="Risk Management" sequence="2" value="risk"/>
+            </choice>
+        </element>
+        <element attributes="edge_encryption_enabled=true" label="Email Address" mandatory="true" max_length="255" name="email" type="string"/>
+        <index name="index">
+            <element name="user_ref"/>
+        </index>
+    </element>
+</database>

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ws_operation">
+    <sys_ws_operation action="INSERT_OR_UPDATE">
+        <active>true</active>
+        <consumes>application/json</consumes>
+        <consumes_customized>false</consumes_customized>
+        <default_operation_uri/>
+        <enforce_acl>cf9d01d3e73003009d6247e603f6a990</enforce_acl>
+        <http_method>GET</http_method>
+        <name>Get Threats</name>
+        <operation_script><![CDATA[
+                (function process(request, response) {
+                    try {
+                        var responseObj = {
+                            success: true,
+                            threats: [],
+                            count: 0
+                        };
+                        
+                        // Get query parameters
+                        var limit = request.queryParams.limit || 50;
+                        var offset = request.queryParams.offset || 0;
+                        var severity = request.queryParams.severity;
+                        var status = request.queryParams.status;
+                        var source_system = request.queryParams.source_system;
+                        
+                        // Build query
+                        var threatGR = new GlideRecord('x_1330351_security_threat');
+                        
+                        if (severity) {
+                            threatGR.addQuery('severity', severity);
+                        }
+                        if (status) {
+                            threatGR.addQuery('status', status);
+                        }
+                        if (source_system) {
+                            threatGR.addQuery('source_system', source_system);
+                        }
+                        
+                        threatGR.orderByDesc('sys_created_on');
+                        threatGR.setLimit(limit);
+                        if (offset > 0) {
+                            threatGR.chooseWindow(offset, offset + limit);
+                        }
+                        
+                        threatGR.query();
+                        
+                        var threats = [];
+                        while (threatGR.next()) {
+                            var threat = {
+                                sys_id: threatGR.sys_id.toString(),
+                                threat_id: threatGR.getValue('threat_id'),
+                                threat_name: threatGR.getValue('threat_name'),
+                                threat_type: threatGR.getValue('threat_type'),
+                                severity: threatGR.getValue('severity'),
+                                status: threatGR.getValue('status'),
+                                description: threatGR.getValue('description'),
+                                source_system: threatGR.getValue('source_system'),
+                                detected_time: threatGR.getValue('detected_time'),
+                                affected_systems: threatGR.getValue('affected_systems'),
+                                risk_score: threatGR.getValue('risk_score'),
+                                executive_notified: threatGR.getValue('executive_notified'),
+                                sys_created_on: threatGR.getValue('sys_created_on')
+                            };
+                            threats.push(threat);
+                        }
+                        
+                        responseObj.threats = threats;
+                        responseObj.count = threats.length;
+                        
+                        response.setStatus(200);
+                        response.setBody(responseObj);
+                        
+                    } catch (error) {
+                        gs.error('Get Threats API error: ' + error.toString());
+                        response.setStatus(500);
+                        response.setBody({
+                            success: false,
+                            message: 'Internal server error: ' + error.toString()
+                        });
+                    }
+                })(request, response);
+            ]]></operation_script>
+        <operation_uri>/api/x_1330351_security/security_threat_ingestion/threats</operation_uri>
+        <produces>application/json</produces>
+        <produces_customized>false</produces_customized>
+        <relative_path>/threats</relative_path>
+        <request_example/>
+        <requires_acl_authorization>true</requires_acl_authorization>
+        <requires_authentication>true</requires_authentication>
+        <requires_snc_internal_role>true</requires_snc_internal_role>
+        <short_description>Retrieves security threats with filtering options</short_description>
+        <sys_class_name>sys_ws_operation</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-10-26 07:06:25</sys_created_on>
+        <sys_id>0e08fcba29ca44ddb594d9ced6ff36ab</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>Get Threats</sys_name>
+        <sys_package display_value="Security Ope" source="x_1330351_security">47dad84e83703210f75956d6feaad311</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Security Ope">47dad84e83703210f75956d6feaad311</sys_scope>
+        <sys_update_name>sys_ws_operation_0e08fcba29ca44ddb594d9ced6ff36ab</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2025-10-26 07:06:25</sys_updated_on>
+        <web_service_definition display_value="Security Threat Ingestion API">b83ee5b7aa0b45c492c9b27b8cdfabfa</web_service_definition>
+        <web_service_version/>
+    </sys_ws_operation>
+</record_update>

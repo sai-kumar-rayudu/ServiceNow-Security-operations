@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?><database>
+    <element audit="true" db_object_id="10dd144683b03210f75956d6feaad3fd" label="Security Integration" max_length="40" name="x_1330351_security_integration" type="collection">
+        <element attributes="edge_encryption_enabled=true" label="Username" max_length="100" name="username" type="string"/>
+        <element attributes="edge_encryption_enabled=true" label="Last Error" max_length="1000" name="last_error" read_only="true" type="string"/>
+        <element attributes="edge_encryption_enabled=true" label="Endpoint URL" mandatory="true" max_length="500" name="endpoint_url" type="string"/>
+        <element attributes="edge_encryption_enabled=true" label="Description" max_length="1000" name="description" type="string"/>
+        <element attributes="edge_encryption_enabled=true" display="true" label="Integration Name" mandatory="true" max_length="255" name="integration_name" type="string"/>
+        <element default="true" label="Auto Ingest Enabled" max_length="40" name="auto_ingest" type="boolean"/>
+        <element attributes="edge_encryption_enabled=true" label="Last Sync Time" max_length="40" name="last_sync" type="glide_date_time"/>
+        <element default="15" label="Sync Frequency (minutes)" max_length="40" name="sync_frequency" type="integer"/>
+        <element attributes="edge_encryption_enabled=true" choice="1" default="testing" label="Status" max_length="20" name="status" type="string">
+            <choice>
+                <element inactive_on_update="false" label="Active" sequence="0" value="active"/>
+                <element inactive_on_update="false" label="Inactive" sequence="1" value="inactive"/>
+                <element inactive_on_update="false" label="Error" sequence="2" value="error"/>
+                <element inactive_on_update="false" label="Testing" sequence="3" value="testing"/>
+            </choice>
+        </element>
+        <element default="0" label="Total Threats Ingested" max_length="40" name="total_threats_ingested" read_only="true" type="integer"/>
+        <element attributes="edge_encryption_enabled=true" label="API Key" max_length="255" name="api_key" read_only="true" type="string"/>
+        <element attributes="edge_encryption_enabled=true" label="Connection Test Result" max_length="500" name="connection_test_result" read_only="true" type="string"/>
+        <element attributes="edge_encryption_enabled=true" choice="1" label="Tool Type" mandatory="true" max_length="100" name="tool_type" type="string">
+            <choice>
+                <element inactive_on_update="false" label="Splunk" sequence="0" value="splunk"/>
+                <element inactive_on_update="false" label="CrowdStrike" sequence="4" value="crowdstrike"/>
+                <element inactive_on_update="false" label="ELK Stack" sequence="1" value="elk"/>
+                <element inactive_on_update="false" label="Generic SIEM" sequence="5" value="siem"/>
+                <element inactive_on_update="false" label="IBM QRadar" sequence="2" value="qradar"/>
+                <element inactive_on_update="false" label="EDR Tool" sequence="6" value="edr"/>
+                <element inactive_on_update="false" label="Microsoft Sentinel" sequence="3" value="sentinel"/>
+                <element inactive_on_update="false" label="Other" sequence="7" value="other"/>
+            </choice>
+        </element>
+        <element attributes="edge_encryption_enabled=true" choice="1" default="medium" label="Threat Threshold" max_length="20" name="threat_threshold" type="string">
+            <choice>
+                <element inactive_on_update="false" label="Low and Above" sequence="0" value="low"/>
+                <element inactive_on_update="false" label="Medium and Above" sequence="1" value="medium"/>
+                <element inactive_on_update="false" label="High and Above" sequence="2" value="high"/>
+                <element inactive_on_update="false" label="Critical Only" sequence="3" value="critical"/>
+            </choice>
+        </element>
+    </element>
+</database>
