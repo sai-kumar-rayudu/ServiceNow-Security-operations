@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_module">
+    <sys_module action="INSERT_OR_UPDATE">
+        <content><![CDATA[import { gs, GlideRecord } from '@servicenow/glide'
+
+/**
+ * Handles threat notification logic for security executives
+ * @param {GlideRecord} threatRecord - The threat record
+ */
+export function notifySecurityExecutives(threatRecord) {
+    try {
+        // Check if executives have already been notified
+        if (threatRecord.getValue('executive_notified') === 'true') {
+            return;
+        }
+
+        const threatSeverity = threatRecord.getValue('severity');
+        const threatName = threatRecord.getValue('threat_name');
+        const threatType = threatRecord.getValue('threat_type');
+        const sourceSystem = threatRecord.getValue('source_system');
+        const detectedTime = threatRecord.getValue('detected_time');
+        const riskScore = threatRecord.getValue('risk_score');
+
+        // Get severity priority for comparison
+        const severityPriority = getSeverityPriority(threatSeverity);
+
+        // Query security executives who should be notified
+        const executives = new GlideRecord('x_1330351_security_executive');
+        executives.addQuery('active', true);
+        executives.addQuery('notification_preference', '!=', 'none');
+        executives.orderBy('escalation_level');
+        executives.query();
+
+        let notificationsSent = false;
+
+        while (executives.next()) {
+            const execThreshold = executives.getValue('severity_threshold');
+            const execThresholdPriority = getSeverityPriority(execThreshold);
+
+            // Only notify if threat severity meets or exceeds executive's threshold
+            if (severityPriority <= execThresholdPriority) {
+                const notificationSent = sendThreatNotification(executives, threatRecord);
+                if (notificationSent) {
+                    notificationsSent = true;
+                }
+            }
+        }
+
+        // Mark as notified if any notifications were sent
+        if (notificationsSent) {
+            threatRecord.setValue('executive_notified', true);
+            threatRecord.update();
+        }
+
+    } catch (error) {
+        gs.error('Error in notifySecurityExecutives: ' + error.toString());
+    }
+}
+
+/**
+ * Sends individual threat notification to an executive
+ * @param {GlideRecord} executive - The executive record
+ * @param {GlideRecord} threat - The threat record
+ * @returns {boolean} - Whether notification was sent successfully
+ */
+function sendThreatNotification(executive, threat) {
+    try {
+        const executiveName = executive.getValue('executive_name');
+        const email = executive.getValue('email');
+        const notificationPref = executive.getValue('notification_preference');
+        const businessHoursOnly = executive.getValue('business_hours_only');
+
+        // Check business hours if required
+        if (businessHoursOnly === 'true' && !isBusinessHours()) {
+            gs.info('Skipping notification for ' + executiveName + ' - outside business hours');
+            return false;
+        }
+
+        // Prepare notification content
+        const subject = `[URGENT] Security Threat Detected: ${threat.getValue('threat_name')}`;
+        const message = buildThreatNotificationMessage(threat, executive);
+
+        // Send email notification
+        if (notificationPref === 'email_only' || notificationPref === 'both') {
+            const emailSent = sendEmailNotification(email, subject, message);
+            if (!emailSent) {
+                gs.error('Failed to send email to ' + executiveName);
+                return false;
+            }
+        }
+
+        // Send SMS notification if configured
+        if (notificationPref === 'sms_only' || notificationPref === 'both') {
+            const phone = executive.getValue('phone');
+            if (phone) {
+                const smsSent = sendSMSNotification(phone, buildSMSMessage(threat));
+                if (!smsSent) {
+                    gs.error('Failed to send SMS to ' + executiveName);
+                }
+            }
+        }
+
+        gs.info('Threat notification sent to ' + executiveName + ' for threat: ' + threat.getValue('threat_name'));
+        return true;
+
+    } catch (error) {
+        gs.error('Error sending notification: ' + error.toString());
+        return false;
+    }
+}
+
+/**
+ * Builds the email notification message for a threat
+ * @param {GlideRecord} threat - The threat record
+ * @param {GlideRecord} executive - The executive record
+ * @returns {string} - The notification message
+ */
+function buildThreatNotificationMessage(threat, executive) {
+    const threatName = threat.getValue('threat_name');
+    const severity = threat.getValue('severity');
+    const threatType = threat.getValue('threat_type');
+    const sourceSystem = threat.getValue('source_system');
+    const detectedTime = threat.getValue('detected_time');
+    const description = threat.getValue('description');
+    const affectedSystems = threat.getValue('affected_systems');
+    const riskScore = threat.getValue('risk_score');
+    const status = threat.getValue('status');
+
+    return `
+Dear ${executive.getValue('executive_name')},
+
+A ${severity.toUpperCase()} security threat has been detected and requires immediate attention.
+
+THREAT DETAILS:
+- Name: ${threatName}
+- Type: ${threatType}
+- Severity: ${severity.toUpperCase()}
+- Risk Score: ${riskScore}/100
+- Status: ${status}
+- Source System: ${sourceSystem}
+- Detected Time: ${detectedTime}
+
+DESCRIPTION:
+${description || 'No description provided'}
+
+AFFECTED SYSTEMS:
+${affectedSystems || 'Not specified'}
+
+RECOMMENDED ACTIONS:
+1. Review the threat details in the Security Operations Center
+2. Coordinate with your security team for immediate response
+3. Consider activating incident response procedures if warranted
+
+Please log into ServiceNow to view full threat details and update the response status.
+
+This is an automated notification from the Security Operations Center.
+
+Best regards,
+Security Operations Team
+    `.trim();
+}
+
+/**
+ * Builds SMS message for threat notification
+ * @param {GlideRecord} threat - The threat record
+ * @returns {string} - The SMS message
+ */
+function buildSMSMessage(threat) {
+    const threatName = threat.getValue('threat_name');
+    const severity = threat.getValue('severity');
+    const sourceSystem = threat.getValue('source_system');
+    
+    return `SECURITY ALERT: ${severity.toUpperCase()} threat "${threatName}" detected by ${sourceSystem}. Login to ServiceNow for details.`;
+}
+
+/**
+ * Sends email notification
+ * @param {string} email - Recipient email
+ * @param {string} subject - Email subject
+ * @param {string} message - Email message
+ * @returns {boolean} - Success status
+ */
+function sendEmailNotification(email, subject, message) {
+    try {
+        const mail = new GlideEmailOutbound();
+        mail.addAddress('to', email);
+        mail.setSubject(subject);
+        mail.setBody(message);
+        mail.send();
+        return true;
+    } catch (error) {
+        gs.error('Error sending email: ' + error.toString());
+        return false;
+    }
+}
+
+/**
+ * Sends SMS notification (placeholder - would integrate with SMS service)
+ * @param {string} phone - Phone number
+ * @param {string} message - SMS message
+ * @returns {boolean} - Success status
+ */
+function sendSMSNotification(phone, message) {
+    try {
+        // Placeholder for SMS integration
+        // In a real implementation, this would integrate with an SMS service
+        gs.info('SMS would be sent to ' + phone + ': ' + message);
+        return true;
+    } catch (error) {
+        gs.error('Error sending SMS: ' + error.toString());
+        return false;
+    }
+}
+
+/**
+ * Gets numerical priority for severity comparison
+ * @param {string} severity - Severity level
+ * @returns {number} - Priority (lower number = higher priority)
+ */
+function getSeverityPriority(severity) {
+    const priorities = {
+        'critical': 0,
+        'high': 1,
+        'medium': 2,
+        'low': 3,
+        'informational': 4
+    };
+    return priorities[severity] || 5;
+}
+
+/**
+ * Checks if current time is within business hours
+ * @returns {boolean} - Whether it's business hours
+ */
+function isBusinessHours() {
+    const now = new GlideDateTime();
+    const dayOfWeek = now.getDayOfWeek();
+    const hour = now.getHour();
+    
+    // Business hours: Monday-Friday, 8 AM - 6 PM
+    return dayOfWeek >= 1 && dayOfWeek <= 5 && hour >= 8 && hour <= 18;
+}]]></content>
+        <external_source>false</external_source>
+        <path>x_1330351_security/x-1330351-security-ope/1.0.0/src/server/threat-notifications.js</path>
+        <sys_class_name>sys_module</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-10-26 07:06:23</sys_created_on>
+        <sys_id>ca1cf9f3502540e9a8602e29150aa1bf</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>x_1330351_security/x-1330351-security-ope/1.0.0/src/server/threat-notifications.js</sys_name>
+        <sys_package display_value="Security Ope" source="x_1330351_security">47dad84e83703210f75956d6feaad311</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Security Ope">47dad84e83703210f75956d6feaad311</sys_scope>
+        <sys_update_name>sys_module_ca1cf9f3502540e9a8602e29150aa1bf</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2025-10-26 07:06:23</sys_updated_on>
+    </sys_module>
+</record_update>

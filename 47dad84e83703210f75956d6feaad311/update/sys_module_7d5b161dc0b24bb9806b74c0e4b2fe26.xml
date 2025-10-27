@@ -1,0 +1,478 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_module">
+    <sys_module action="INSERT_OR_UPDATE">
+        <content><![CDATA[import { gs, GlideRecord, GlideHTTPRequest } from '@servicenow/glide'
+
+/**
+ * Integration utility functions for security tools
+ */
+
+/**
+ * Tests connection to a security integration
+ * @param {GlideRecord} integrationRecord - The integration record
+ * @returns {object} - Test result with success status and message
+ */
+export function testIntegrationConnection(integrationRecord) {
+    try {
+        const endpointUrl = integrationRecord.getValue('endpoint_url');
+        const toolType = integrationRecord.getValue('tool_type');
+        const apiKey = integrationRecord.getValue('api_key');
+        const username = integrationRecord.getValue('username');
+
+        if (!endpointUrl) {
+            return { success: false, message: 'Endpoint URL is required' };
+        }
+
+        // Create HTTP request
+        const request = new GlideHTTPRequest();
+        request.setEndpoint(endpointUrl + '/health');
+        request.setHttpMethod('GET');
+        request.setRequestHeader('Content-Type', 'application/json');
+        request.setRequestHeader('User-Agent', 'ServiceNow-SecurityOps/1.0');
+
+        // Add authentication based on tool type
+        if (apiKey) {
+            request.setRequestHeader('Authorization', 'Bearer ' + apiKey);
+        } else if (username) {
+            request.setRequestHeader('Authorization', 'Basic ' + gs.base64Encode(username + ':'));
+        }
+
+        // Set timeout
+        request.setHttpTimeout(30000); // 30 seconds
+
+        // Execute request
+        const response = request.execute();
+        const responseCode = response.getStatusCode();
+        const responseBody = response.getBody();
+
+        // Update integration record with test results
+        const currentTime = new GlideDateTime().getDisplayValue();
+        
+        if (responseCode >= 200 && responseCode < 300) {
+            integrationRecord.setValue('connection_test_result', 'Success: Connected successfully at ' + currentTime);
+            integrationRecord.setValue('status', 'active');
+            integrationRecord.setValue('last_error', '');
+            
+            return { 
+                success: true, 
+                message: 'Connection test successful',
+                responseCode: responseCode,
+                responseBody: responseBody
+            };
+        } else {
+            const errorMessage = 'Connection failed with status code: ' + responseCode;
+            integrationRecord.setValue('connection_test_result', 'Failed: ' + errorMessage + ' at ' + currentTime);
+            integrationRecord.setValue('status', 'error');
+            integrationRecord.setValue('last_error', errorMessage);
+            
+            return { 
+                success: false, 
+                message: errorMessage,
+                responseCode: responseCode,
+                responseBody: responseBody
+            };
+        }
+
+    } catch (error) {
+        const errorMessage = 'Connection test error: ' + error.toString();
+        integrationRecord.setValue('connection_test_result', 'Error: ' + errorMessage);
+        integrationRecord.setValue('status', 'error');
+        integrationRecord.setValue('last_error', errorMessage);
+        
+        gs.error('Integration connection test failed: ' + errorMessage);
+        return { success: false, message: errorMessage };
+    }
+}
+
+/**
+ * Syncs threats from an external security tool
+ * @param {GlideRecord} integrationRecord - The integration record
+ * @returns {object} - Sync result with count and status
+ */
+export function syncThreatsFromIntegration(integrationRecord) {
+    try {
+        const integrationId = integrationRecord.sys_id.toString();
+        const endpointUrl = integrationRecord.getValue('endpoint_url');
+        const toolType = integrationRecord.getValue('tool_type');
+        const threatThreshold = integrationRecord.getValue('threat_threshold');
+        const autoIngest = integrationRecord.getValue('auto_ingest');
+
+        if (!autoIngest || autoIngest === 'false') {
+            return { success: false, message: 'Auto ingest is disabled for this integration' };
+        }
+
+        // Build API endpoint for threats/alerts
+        let apiEndpoint = endpointUrl;
+        switch (toolType) {
+            case 'splunk':
+                apiEndpoint += '/services/search/jobs/export';
+                break;
+            case 'elk':
+                apiEndpoint += '/_search';
+                break;
+            case 'qradar':
+                apiEndpoint += '/api/siem/offenses';
+                break;
+            case 'sentinel':
+                apiEndpoint += '/incidents';
+                break;
+            default:
+                apiEndpoint += '/api/threats';
+        }
+
+        // Make API call to get threats
+        const threatData = callSecurityToolAPI(integrationRecord, apiEndpoint);
+        
+        if (!threatData.success) {
+            return threatData;
+        }
+
+        // Process and ingest threats
+        const ingestedCount = ingestThreats(threatData.data, integrationRecord);
+
+        // Update integration record
+        const currentTime = new GlideDateTime().getDisplayValue();
+        integrationRecord.setValue('last_sync', currentTime);
+        integrationRecord.setValue('last_error', '');
+        
+        const currentCount = parseInt(integrationRecord.getValue('total_threats_ingested') || '0');
+        integrationRecord.setValue('total_threats_ingested', currentCount + ingestedCount);
+        
+        return { 
+            success: true, 
+            message: `Successfully synced ${ingestedCount} threats`,
+            count: ingestedCount
+        };
+
+    } catch (error) {
+        const errorMessage = 'Threat sync error: ' + error.toString();
+        integrationRecord.setValue('last_error', errorMessage);
+        integrationRecord.setValue('status', 'error');
+        
+        gs.error('Threat sync failed: ' + errorMessage);
+        return { success: false, message: errorMessage };
+    }
+}
+
+/**
+ * Calls security tool API
+ * @param {GlideRecord} integrationRecord - The integration record
+ * @param {string} endpoint - API endpoint URL
+ * @returns {object} - API response data
+ */
+function callSecurityToolAPI(integrationRecord, endpoint) {
+    try {
+        const apiKey = integrationRecord.getValue('api_key');
+        const username = integrationRecord.getValue('username');
+        const toolType = integrationRecord.getValue('tool_type');
+
+        const request = new GlideHTTPRequest();
+        request.setEndpoint(endpoint);
+        request.setHttpMethod('GET');
+        request.setRequestHeader('Content-Type', 'application/json');
+        request.setRequestHeader('User-Agent', 'ServiceNow-SecurityOps/1.0');
+
+        // Add authentication
+        if (apiKey) {
+            if (toolType === 'splunk') {
+                request.setRequestHeader('Authorization', 'Splunk ' + apiKey);
+            } else {
+                request.setRequestHeader('Authorization', 'Bearer ' + apiKey);
+            }
+        } else if (username) {
+            request.setRequestHeader('Authorization', 'Basic ' + gs.base64Encode(username + ':'));
+        }
+
+        // Add tool-specific parameters
+        const queryParams = buildToolSpecificParams(toolType);
+        if (queryParams) {
+            request.setQueryParameter('q', queryParams);
+        }
+
+        const response = request.execute();
+        const responseCode = response.getStatusCode();
+        const responseBody = response.getBody();
+
+        if (responseCode >= 200 && responseCode < 300) {
+            const parsedData = JSON.parse(responseBody);
+            return { success: true, data: parsedData };
+        } else {
+            return { 
+                success: false, 
+                message: `API call failed with status code: ${responseCode}`,
+                responseBody: responseBody
+            };
+        }
+
+    } catch (error) {
+        return { success: false, message: 'API call error: ' + error.toString() };
+    }
+}
+
+/**
+ * Build tool-specific query parameters
+ * @param {string} toolType - Type of security tool
+ * @returns {string} - Query parameters
+ */
+function buildToolSpecificParams(toolType) {
+    const lastHour = new GlideDateTime();
+    lastHour.addSeconds(-3600); // Last hour
+    const timeStr = lastHour.getDisplayValue();
+
+    switch (toolType) {
+        case 'splunk':
+            return `search index=security earliest=-1h | table _time, source, severity, event_type, description`;
+        case 'elk':
+            return `timestamp:>="${timeStr}" AND (severity:high OR severity:critical)`;
+        case 'qradar':
+            return `start_time>${lastHour.getValue()}&magnitude>=5`;
+        default:
+            return null;
+    }
+}
+
+/**
+ * Ingests threat data into ServiceNow
+ * @param {object} threatData - Raw threat data from security tool
+ * @param {GlideRecord} integrationRecord - The integration record
+ * @returns {number} - Number of threats ingested
+ */
+function ingestThreats(threatData, integrationRecord) {
+    let ingestedCount = 0;
+    
+    try {
+        const toolType = integrationRecord.getValue('tool_type');
+        const integrationId = integrationRecord.sys_id.toString();
+        const threatThreshold = integrationRecord.getValue('threat_threshold');
+        
+        // Parse threats based on tool type
+        const threats = parseThreatsFromToolData(threatData, toolType);
+        
+        for (let i = 0; i < threats.length; i++) {
+            const threatInfo = threats[i];
+            
+            // Check if threat meets severity threshold
+            if (!meetsSeverityThreshold(threatInfo.severity, threatThreshold)) {
+                continue;
+            }
+            
+            // Check if threat already exists
+            if (threatExists(threatInfo.threat_id, toolType)) {
+                continue;
+            }
+            
+            // Create new threat record
+            const threat = new GlideRecord('x_1330351_security_threat');
+            threat.initialize();
+            
+            threat.setValue('threat_id', threatInfo.threat_id);
+            threat.setValue('threat_name', threatInfo.threat_name);
+            threat.setValue('threat_type', threatInfo.threat_type);
+            threat.setValue('severity', threatInfo.severity);
+            threat.setValue('description', threatInfo.description);
+            threat.setValue('source_system', toolType);
+            threat.setValue('detected_time', threatInfo.detected_time);
+            threat.setValue('affected_systems', threatInfo.affected_systems);
+            threat.setValue('risk_score', threatInfo.risk_score);
+            threat.setValue('raw_data', JSON.stringify(threatInfo.raw_data));
+            threat.setValue('integration_ref', integrationId);
+            
+            const threatSysId = threat.insert();
+            
+            if (threatSysId) {
+                ingestedCount++;
+                gs.info(`Ingested threat: ${threatInfo.threat_name} from ${toolType}`);
+            }
+        }
+        
+    } catch (error) {
+        gs.error('Error ingesting threats: ' + error.toString());
+    }
+    
+    return ingestedCount;
+}
+
+/**
+ * Parses threat data based on security tool format
+ * @param {object} rawData - Raw data from security tool
+ * @param {string} toolType - Type of security tool
+ * @returns {Array} - Parsed threat objects
+ */
+function parseThreatsFromToolData(rawData, toolType) {
+    const threats = [];
+    
+    try {
+        switch (toolType) {
+            case 'splunk':
+                if (rawData.results) {
+                    for (let i = 0; i < rawData.results.length; i++) {
+                        const result = rawData.results[i];
+                        threats.push({
+                            threat_id: result._raw || gs.generateGUID(),
+                            threat_name: result.event_type || 'Unknown Threat',
+                            threat_type: mapThreatType(result.event_type),
+                            severity: mapSeverity(result.severity),
+                            description: result.description || result._raw,
+                            detected_time: result._time,
+                            affected_systems: result.source || result.host,
+                            risk_score: calculateRiskScore(result.severity),
+                            raw_data: result
+                        });
+                    }
+                }
+                break;
+                
+            case 'elk':
+                if (rawData.hits && rawData.hits.hits) {
+                    for (let i = 0; i < rawData.hits.hits.length; i++) {
+                        const hit = rawData.hits.hits[i]._source;
+                        threats.push({
+                            threat_id: hit.id || gs.generateGUID(),
+                            threat_name: hit.alert_name || hit.rule_name || 'ELK Alert',
+                            threat_type: mapThreatType(hit.category),
+                            severity: mapSeverity(hit.severity),
+                            description: hit.message || hit.description,
+                            detected_time: hit.timestamp || hit['@timestamp'],
+                            affected_systems: hit.host || hit.source_ip,
+                            risk_score: calculateRiskScore(hit.severity),
+                            raw_data: hit
+                        });
+                    }
+                }
+                break;
+                
+            default:
+                // Generic parsing for other tools
+                if (rawData.alerts) {
+                    for (let i = 0; i < rawData.alerts.length; i++) {
+                        const alert = rawData.alerts[i];
+                        threats.push({
+                            threat_id: alert.id || gs.generateGUID(),
+                            threat_name: alert.name || 'Security Alert',
+                            threat_type: mapThreatType(alert.type),
+                            severity: mapSeverity(alert.severity),
+                            description: alert.description,
+                            detected_time: alert.timestamp || alert.created_at,
+                            affected_systems: alert.affected_systems,
+                            risk_score: alert.risk_score || calculateRiskScore(alert.severity),
+                            raw_data: alert
+                        });
+                    }
+                }
+        }
+    } catch (error) {
+        gs.error('Error parsing threat data: ' + error.toString());
+    }
+    
+    return threats;
+}
+
+/**
+ * Maps threat type from tool-specific values
+ * @param {string} toolType - Tool-specific threat type
+ * @returns {string} - Standardized threat type
+ */
+function mapThreatType(toolType) {
+    if (!toolType) return 'other';
+    
+    const type = toolType.toLowerCase();
+    if (type.includes('malware') || type.includes('virus')) return 'malware';
+    if (type.includes('phishing')) return 'phishing';
+    if (type.includes('breach') || type.includes('exfiltration')) return 'data_breach';
+    if (type.includes('vulnerability') || type.includes('exploit')) return 'vulnerability';
+    if (type.includes('ddos') || type.includes('dos')) return 'ddos';
+    if (type.includes('insider')) return 'insider_threat';
+    
+    return 'other';
+}
+
+/**
+ * Maps severity from tool-specific values
+ * @param {string} toolSeverity - Tool-specific severity
+ * @returns {string} - Standardized severity
+ */
+function mapSeverity(toolSeverity) {
+    if (!toolSeverity) return 'medium';
+    
+    const severity = toolSeverity.toLowerCase();
+    if (severity.includes('critical') || severity.includes('emergency')) return 'critical';
+    if (severity.includes('high') || severity.includes('major')) return 'high';
+    if (severity.includes('medium') || severity.includes('moderate')) return 'medium';
+    if (severity.includes('low') || severity.includes('minor')) return 'low';
+    if (severity.includes('info')) return 'informational';
+    
+    return 'medium';
+}
+
+/**
+ * Calculates risk score based on severity
+ * @param {string} severity - Severity level
+ * @returns {number} - Risk score (0-100)
+ */
+function calculateRiskScore(severity) {
+    const severityScores = {
+        'critical': 90,
+        'high': 75,
+        'medium': 50,
+        'low': 25,
+        'informational': 10
+    };
+    
+    return severityScores[severity] || 50;
+}
+
+/**
+ * Checks if severity meets threshold
+ * @param {string} severity - Threat severity
+ * @param {string} threshold - Threshold setting
+ * @returns {boolean} - Whether threshold is met
+ */
+function meetsSeverityThreshold(severity, threshold) {
+    const severityPriority = {
+        'critical': 0,
+        'high': 1,
+        'medium': 2,
+        'low': 3,
+        'informational': 4
+    };
+    
+    const thresholdPriority = {
+        'critical': 0,
+        'high': 1,
+        'medium': 2,
+        'low': 3
+    };
+    
+    return severityPriority[severity] <= thresholdPriority[threshold];
+}
+
+/**
+ * Checks if threat already exists
+ * @param {string} threatId - Threat ID
+ * @param {string} sourceSystem - Source system
+ * @returns {boolean} - Whether threat exists
+ */
+function threatExists(threatId, sourceSystem) {
+    const existing = new GlideRecord('x_1330351_security_threat');
+    existing.addQuery('threat_id', threatId);
+    existing.addQuery('source_system', sourceSystem);
+    existing.setLimit(1);
+    existing.query();
+    
+    return existing.hasNext();
+}]]></content>
+        <external_source>false</external_source>
+        <path>x_1330351_security/x-1330351-security-ope/1.0.0/src/server/integration-utils.js</path>
+        <sys_class_name>sys_module</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-10-26 07:06:23</sys_created_on>
+        <sys_id>7d5b161dc0b24bb9806b74c0e4b2fe26</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>x_1330351_security/x-1330351-security-ope/1.0.0/src/server/integration-utils.js</sys_name>
+        <sys_package display_value="Security Ope" source="x_1330351_security">47dad84e83703210f75956d6feaad311</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Security Ope">47dad84e83703210f75956d6feaad311</sys_scope>
+        <sys_update_name>sys_module_7d5b161dc0b24bb9806b74c0e4b2fe26</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2025-10-26 07:06:23</sys_updated_on>
+    </sys_module>
+</record_update>

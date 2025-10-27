@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?><database>
+    <element audit="true" db_object_id="fbcd98ca83303210f75956d6feaad388" label="Security Threat" max_length="40" name="x_1330351_security_threat" type="collection">
+        <element attributes="edge_encryption_enabled=true" choice="1" label="Source System" mandatory="true" max_length="100" name="source_system" type="string">
+            <choice>
+                <element inactive_on_update="false" label="ELK Stack" sequence="1" value="elk"/>
+                <element inactive_on_update="false" label="Other" sequence="5" value="other"/>
+                <element inactive_on_update="false" label="IBM QRadar" sequence="2" value="qradar"/>
+                <element inactive_on_update="false" label="Microsoft Sentinel" sequence="3" value="sentinel"/>
+                <element inactive_on_update="false" label="Splunk" sequence="0" value="splunk"/>
+                <element inactive_on_update="false" label="CrowdStrike" sequence="4" value="crowdstrike"/>
+            </choice>
+        </element>
+        <element attributes="edge_encryption_enabled=true" label="Threat ID" mandatory="true" max_length="100" name="threat_id" type="string"/>
+        <element attributes="edge_encryption_enabled=true" choice="1" label="Severity" mandatory="true" max_length="20" name="severity" type="string">
+            <choice>
+                <element inactive_on_update="false" label="High" sequence="1" value="high"/>
+                <element inactive_on_update="false" label="Medium" sequence="2" value="medium"/>
+                <element inactive_on_update="false" label="Low" sequence="3" value="low"/>
+                <element inactive_on_update="false" label="Critical" sequence="0" value="critical"/>
+                <element inactive_on_update="false" label="Informational" sequence="4" value="informational"/>
+            </choice>
+        </element>
+        <element attributes="edge_encryption_enabled=true" label="Raw Data" max_length="8000" name="raw_data" read_only="true" type="string"/>
+        <element attributes="edge_encryption_enabled=true" display="true" label="Threat Name" mandatory="true" max_length="255" name="threat_name" type="string"/>
+        <element label="Executive Notified" max_length="40" name="executive_notified" type="boolean"/>
+        <element attributes="edge_encryption_enabled=true" label="Affected Systems" max_length="1000" name="affected_systems" type="string"/>
+        <element attributes="edge_encryption_enabled=true" label="Investigation Start Time" max_length="40" name="investigation_start_time" type="glide_date_time"/>
+        <element attributes="edge_encryption_enabled=true" label="Detected Time" mandatory="true" max_length="40" name="detected_time" type="glide_date_time"/>
+        <element attributes="edge_encryption_enabled=true" label="Description" max_length="4000" name="description" type="string"/>
+        <element attributes="edge_encryption_enabled=true" label="Resolved Time" max_length="40" name="resolved_time" type="glide_date_time"/>
+        <element attributes="edge_encryption_enabled=true" choice="1" default="new" label="Status" max_length="50" name="status" type="string">
+            <choice>
+                <element inactive_on_update="false" label="Resolved" sequence="3" value="resolved"/>
+                <element inactive_on_update="false" label="New" sequence="0" value="new"/>
+                <element inactive_on_update="false" label="False Positive" sequence="4" value="false_positive"/>
+                <element inactive_on_update="false" label="Investigating" sequence="1" value="investigating"/>
+                <element inactive_on_update="false" label="Contained" sequence="2" value="contained"/>
+            </choice>
+        </element>
+        <element attributes="edge_encryption_enabled=true" default="javascript:new GlideDateTime().getDisplayValue()" label="Ingested Time" max_length="40" name="ingested_time" type="glide_date_time"/>
+        <element attributes="encode_utf8=false" label="Integration Reference" max_length="32" name="integration_ref" reference="x_1330351_security_integration" type="reference"/>
+        <element attributes="edge_encryption_enabled=true" choice="1" label="Threat Type" max_length="100" name="threat_type" type="string">
+            <choice>
+                <element inactive_on_update="false" label="Data Breach" sequence="2" value="data_breach"/>
+                <element inactive_on_update="false" label="Other" sequence="6" value="other"/>
+                <element inactive_on_update="false" label="Vulnerability" sequence="3" value="vulnerability"/>
+                <element inactive_on_update="false" label="DDoS Attack" sequence="4" value="ddos"/>
+                <element inactive_on_update="false" label="Phishing" sequence="1" value="phishing"/>
+                <element inactive_on_update="false" label="Insider Threat" sequence="5" value="insider_threat"/>
+                <element inactive_on_update="false" label="Malware" sequence="0" value="malware"/>
+            </choice>
+        </element>
+        <element attributes="edge_encryption_enabled=true" label="Work Notes" max_length="8000" name="work_notes" type="string"/>
+        <element label="Risk Score" max_length="40" name="risk_score" type="integer"/>
+        <index name="index">
+            <element name="integration_ref"/>
+        </index>
+    </element>
+</database>

@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ws_operation">
+    <sys_ws_operation action="INSERT_OR_UPDATE">
+        <active>true</active>
+        <consumes>application/json</consumes>
+        <consumes_customized>false</consumes_customized>
+        <default_operation_uri/>
+        <enforce_acl>cf9d01d3e73003009d6247e603f6a990</enforce_acl>
+        <http_method>POST</http_method>
+        <name>Ingest Threat</name>
+        <operation_script><![CDATA[
+                (function process(request, response) {
+                    try {
+                        var requestBody = request.body;
+                        var responseObj = {
+                            success: false,
+                            message: '',
+                            threat_sys_id: null
+                        };
+                        
+                        // Validate request body
+                        if (!requestBody.data) {
+                            responseObj.message = 'Missing threat data in request body';
+                            response.setStatus(400);
+                            response.setBody(responseObj);
+                            return;
+                        }
+                        
+                        var threatData = requestBody.data;
+                        
+                        // Validate required fields
+                        if (!threatData.threat_name || !threatData.severity || !threatData.source_system) {
+                            responseObj.message = 'Missing required fields: threat_name, severity, source_system';
+                            response.setStatus(400);
+                            response.setBody(responseObj);
+                            return;
+                        }
+                        
+                        // Check if threat already exists
+                        var existing = new GlideRecord('x_1330351_security_threat');
+                        if (threatData.threat_id) {
+                            existing.addQuery('threat_id', threatData.threat_id);
+                            existing.addQuery('source_system', threatData.source_system);
+                            existing.setLimit(1);
+                            existing.query();
+                            
+                            if (existing.hasNext()) {
+                                responseObj.message = 'Threat already exists with ID: ' + threatData.threat_id;
+                                response.setStatus(409); // Conflict
+                                response.setBody(responseObj);
+                                return;
+                            }
+                        }
+                        
+                        // Create new threat record
+                        var threat = new GlideRecord('x_1330351_security_threat');
+                        threat.initialize();
+                        
+                        // Set mandatory fields
+                        threat.setValue('threat_name', threatData.threat_name);
+                        threat.setValue('severity', threatData.severity);
+                        threat.setValue('source_system', threatData.source_system);
+                        
+                        // Set optional fields
+                        if (threatData.threat_id) threat.setValue('threat_id', threatData.threat_id);
+                        else threat.setValue('threat_id', gs.generateGUID());
+                        
+                        if (threatData.threat_type) threat.setValue('threat_type', threatData.threat_type);
+                        if (threatData.description) threat.setValue('description', threatData.description);
+                        if (threatData.detected_time) threat.setValue('detected_time', threatData.detected_time);
+                        else threat.setValue('detected_time', new GlideDateTime().getDisplayValue());
+                        
+                        if (threatData.affected_systems) threat.setValue('affected_systems', threatData.affected_systems);
+                        if (threatData.risk_score) threat.setValue('risk_score', threatData.risk_score);
+                        if (threatData.integration_ref) threat.setValue('integration_ref', threatData.integration_ref);
+                        
+                        // Store raw data
+                        if (threatData.raw_data) {
+                            threat.setValue('raw_data', JSON.stringify(threatData.raw_data));
+                        }
+                        
+                        // Insert the record
+                        var threatSysId = threat.insert();
+                        
+                        if (threatSysId) {
+                            responseObj.success = true;
+                            responseObj.message = 'Threat ingested successfully';
+                            responseObj.threat_sys_id = threatSysId.toString();
+                            response.setStatus(201); // Created
+                        } else {
+                            responseObj.message = 'Failed to create threat record';
+                            response.setStatus(500);
+                        }
+                        
+                        response.setBody(responseObj);
+                        
+                    } catch (error) {
+                        gs.error('Security Threat API error: ' + error.toString());
+                        response.setStatus(500);
+                        response.setBody({
+                            success: false,
+                            message: 'Internal server error: ' + error.toString()
+                        });
+                    }
+                })(request, response);
+            ]]></operation_script>
+        <operation_uri>/api/x_1330351_security/security_threat_ingestion/threats</operation_uri>
+        <produces>application/json</produces>
+        <produces_customized>false</produces_customized>
+        <relative_path>/threats</relative_path>
+        <request_example/>
+        <requires_acl_authorization>true</requires_acl_authorization>
+        <requires_authentication>true</requires_authentication>
+        <requires_snc_internal_role>true</requires_snc_internal_role>
+        <short_description>Ingests a single security threat from external tools</short_description>
+        <sys_class_name>sys_ws_operation</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-10-26 07:06:25</sys_created_on>
+        <sys_id>041a9e9a622b4c359cce4449b6cdd08a</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>Ingest Threat</sys_name>
+        <sys_package display_value="Security Ope" source="x_1330351_security">47dad84e83703210f75956d6feaad311</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Security Ope">47dad84e83703210f75956d6feaad311</sys_scope>
+        <sys_update_name>sys_ws_operation_041a9e9a622b4c359cce4449b6cdd08a</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2025-10-26 07:06:25</sys_updated_on>
+        <web_service_definition display_value="Security Threat Ingestion API">b83ee5b7aa0b45c492c9b27b8cdfabfa</web_service_definition>
+        <web_service_version/>
+    </sys_ws_operation>
+</record_update>

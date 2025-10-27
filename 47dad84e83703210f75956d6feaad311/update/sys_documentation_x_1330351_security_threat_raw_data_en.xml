@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update>
+    <sys_documentation element="raw_data" label="Raw Data" language="en" table="x_1330351_security_threat">
+        <sys_documentation action="INSERT_OR_UPDATE">
+            <element>raw_data</element>
+            <help/>
+            <hint/>
+            <label>Raw Data</label>
+            <language>en</language>
+            <name>x_1330351_security_threat</name>
+            <plural>Raw Data</plural>
+            <sys_class_name>sys_documentation</sys_class_name>
+            <sys_created_by>admin</sys_created_by>
+            <sys_created_on>2025-10-26 07:06:19</sys_created_on>
+            <sys_mod_count>0</sys_mod_count>
+            <sys_name>Raw Data</sys_name>
+            <sys_package display_value="Security Ope" source="x_1330351_security">47dad84e83703210f75956d6feaad311</sys_package>
+            <sys_policy/>
+            <sys_scope display_value="Security Ope">47dad84e83703210f75956d6feaad311</sys_scope>
+            <sys_update_name>sys_documentation_x_1330351_security_threat_raw_data_en</sys_update_name>
+            <sys_updated_by>admin</sys_updated_by>
+            <sys_updated_on>2025-10-26 07:06:19</sys_updated_on>
+            <url/>
+            <url_target/>
+        </sys_documentation>
+    </sys_documentation>
+</record_update>

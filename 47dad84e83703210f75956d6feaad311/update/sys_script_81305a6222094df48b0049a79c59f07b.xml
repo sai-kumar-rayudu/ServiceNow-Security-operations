@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update sys_domain="global" table="sys_script">
+    <sys_script action="INSERT_OR_UPDATE">
+        <abort_action>false</abort_action>
+        <access>package_private</access>
+        <action_delete>false</action_delete>
+        <action_insert>false</action_insert>
+        <action_query>false</action_query>
+        <action_update>true</action_update>
+        <active>true</active>
+        <add_message>false</add_message>
+        <advanced>true</advanced>
+        <change_fields>false</change_fields>
+        <client_callable>false</client_callable>
+        <collection>x_1330351_security_threat</collection>
+        <condition/>
+        <description>Logs status changes and updates timestamps for threat lifecycle tracking</description>
+        <execute_function>false</execute_function>
+        <filter_condition/>
+        <is_rest>false</is_rest>
+        <message/>
+        <name>Security Threat Status Update</name>
+        <order>50</order>
+        <priority>100</priority>
+        <rest_method/>
+        <rest_method_text/>
+        <rest_service/>
+        <rest_service_text/>
+        <rest_variables/>
+        <role_conditions/>
+        <script><![CDATA[
+        // Log status changes in work notes
+        if (current.status != previous.status) {
+            var statusChange = 'Status changed from "' + previous.status + '" to "' + current.status + '"';
+            var currentTime = new GlideDateTime().getDisplayValue();
+            var changeLog = '[' + currentTime + '] ' + statusChange;
+            
+            if (current.work_notes) {
+                current.work_notes = current.work_notes + '\n' + changeLog;
+            } else {
+                current.work_notes = changeLog;
+            }
+            
+            // If threat status is being resolved, mark resolution time
+            if (current.status == 'resolved' && previous.status != 'resolved') {
+                current.resolved_time = new GlideDateTime().getDisplayValue();
+            }
+            
+            // If threat is being investigated for the first time
+            if (current.status == 'investigating' && previous.status == 'new') {
+                current.investigation_start_time = new GlideDateTime().getDisplayValue();
+            }
+        }
+    ]]></script>
+        <sys_class_name>sys_script</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-10-26 07:06:23</sys_created_on>
+        <sys_domain>global</sys_domain>
+        <sys_domain_path>/</sys_domain_path>
+        <sys_id>81305a6222094df48b0049a79c59f07b</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>Security Threat Status Update</sys_name>
+        <sys_overrides/>
+        <sys_package display_value="Security Ope" source="x_1330351_security">47dad84e83703210f75956d6feaad311</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Security Ope">47dad84e83703210f75956d6feaad311</sys_scope>
+        <sys_update_name>sys_script_81305a6222094df48b0049a79c59f07b</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2025-10-26 07:06:23</sys_updated_on>
+        <template/>
+        <when>before</when>
+    </sys_script>
+    <sys_translated_text action="delete_multiple" query="documentkey=81305a6222094df48b0049a79c59f07b"/>
+</record_update>
